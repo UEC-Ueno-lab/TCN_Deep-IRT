@@ -29,7 +29,9 @@ def create_parser():
     parser.add_argument('--sample_num', type=int,
                         default=1, help='type')
     parser.add_argument('--isBayes', action='store_true')
-    parser.add_argument('--root_path', type=str, default='/content/sample/')
+    # colab用
+    # parser.add_argument('--root_path', type=str, default='/content/sample/')
+    parser.add_argument('--root_path', type=str, default='./saved_model/')
     parser.add_argument('--skill_item', type=int,
                         default=1, help='type')
     parser.add_argument('--is_rasch', type=int,
@@ -86,7 +88,7 @@ def create_parser():
         params.q_dim=50
         params.s_dim=50
         params.memory_size=100
-        params.input_path = "./data/assist2009_pid/"
+        params.input_path = "./data/assist2009_akt/"
         params.seqlen = 200
     if params.dataset=="assist2009_all":
         "json dataset"
