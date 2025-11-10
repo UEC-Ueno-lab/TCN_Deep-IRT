@@ -7,12 +7,15 @@ import time
 import pandas as pd
 import random
 import yaml
+from datetime import datetime
+from torch.utils.tensorboard import SummaryWriter
 from utils import open_json, dump_json, compute_auc, compute_accuracy,compute_kappa_f1_score, result_save
 from dataset import Dataset, my_collate
-from model import DKVMN, DeepTsutsumi, ConvMem01, ConvMem02, ConvMem03, ConvHyper, ConvMemhyper01, ConvMemDouble, ConvMemTune
-from model2 import ConvMemItem01, ConvMultiLayer01, ConvTheta01, SimpleTCN
-from model_akt import AttentionModel
-from model_window import Conv_L8, Conv_L7, Conv_L6, Conv_L5, Conv_L4, Conv_L3, Conv_L2, Conv_L1
+from model import  DeepTsutsumi, ConvMem01
+# DKVMN, ConvMem02, ConvMem03, ConvHyper, ConvMemhyper01, ConvMemDouble, ConvMemTune
+# from model2 import ConvMemItem01, ConvMultiLayer01, ConvTheta01, SimpleTCN
+# from model_akt import AttentionModel
+# from model_window import Conv_L8, Conv_L7, Conv_L6, Conv_L5, Conv_L4, Conv_L3, Conv_L2, Conv_L1
 from train import train_model
 import os
 from config import create_parser
@@ -138,9 +141,38 @@ if __name__ == "__main__":
         model.parameters(), lr=params.lr)
     scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=params.step_size, gamma=0.8)
 
+    # TensorBoardのログディレクトリを設定（タイムスタンプ付き）
+    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    log_dir = f"runs/{params.data_name}_fold{params.fold}_si{params.skill_item}/{timestamp}"
+    writer = SummaryWriter(log_dir)
+    print(f"TensorBoard logging to: {log_dir}")
     
     for epoch in range(params.epochs):
         train_model(params, model, train_loader, valid_loader, test_loader, optimizer, scheduler, epoch)
+        
+        # エポックごとの記録を保存
+        from train import test_model
+        
+        # 訓練データでの評価
+        model.eval()
+        train_res = test_model(model, train_loader)
+        
+        # 検証データでの評価
+        val_res = test_model(model, valid_loader)
+        model.train()
+        
+        # TensorBoardにログを記録
+        writer.add_scalar('Loss/train', train_res['loss'], epoch)
+        writer.add_scalar('Loss/valid', val_res['loss'], epoch)
+        writer.add_scalar('AUC/train', train_res['auc'], epoch)
+        writer.add_scalar('AUC/valid', val_res['auc'], epoch)
+        writer.add_scalar('Accuracy/train', train_res['acc'], epoch)
+        writer.add_scalar('Accuracy/valid', val_res['acc'], epoch)
+        
+        print(f"Epoch {epoch+1}/{params.epochs} - Train Loss: {train_res['loss']:.4f}, Val Loss: {val_res['loss']:.4f}, Val AUC: {val_res['auc']:.4f}")
+    
+    writer.close()
+    print(f"TensorBoard logs saved. Run: tensorboard --logdir=runs")
     
     from train import test_auc, test_accuracy, test_loss
     with open(params.out_dir+params.save_name+"result.log", mode='w') as f:
