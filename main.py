@@ -174,9 +174,34 @@ if __name__ == "__main__":
     writer.close()
     print(f"TensorBoard logs saved. Run: tensorboard --logdir=runs")
     
+    # 最終的なテストデータでの予測確率を保存
+    from train import test_auc, test_accuracy, test_loss, test_model
+    model.eval()
+    final_test_res = test_model(model, test_loader)
+    
+    # 予測確率と正解ラベルを保存
+    predictions_data = {
+        'predictions': final_test_res['predictions'],  # 予測確率 (0~1)
+        'targets': final_test_res['targets'],          # 正解ラベル (0 or 1)
+        'theta': final_test_res['theta']               # 学習者の能力パラメータ
+    }
+    # 予測・結果保存用の出力先: runs/<data_name><fold>_si<skill>/<timestamp>/
+    pred_dir = f"runs/{params.data_name}{params.fold}_si{params.skill_item}/{timestamp}"
+    os.makedirs(pred_dir, exist_ok=True)
+    np.save(os.path.join(pred_dir, params.save_name + "_predictions.npy"), predictions_data)
+    print(f"Predictions saved to {os.path.join(pred_dir, params.save_name + '_predictions.npy')}")
+    
+    # CSV形式でも保存（見やすい形式）
+    predictions_df = pd.DataFrame({
+        'prediction_probability': final_test_res['predictions'],
+        'actual_answer': final_test_res['targets'].astype(int)
+    })
+    predictions_df.to_csv(os.path.join(pred_dir, params.save_name + "_predictions.csv"), index=False)
+    print(f"Predictions CSV saved to {os.path.join(pred_dir, params.save_name + '_predictions.csv')}")
+    
     from train import test_auc, test_accuracy, test_loss
-    with open(params.out_dir+params.save_name+"result.log", mode='w') as f:
+    with open(os.path.join(pred_dir, params.save_name+"result.log"), mode='w') as f:
                 s = f"test_auc, test_acc, test_loss = {test_auc}, {test_accuracy}, {test_loss}\n"
                 f.write(s)
-    result_save(params.out_dir+params.save_name+"result.json", params.fold, test_auc, test_accuracy, test_loss)
+    result_save(os.path.join(pred_dir, params.save_name+"result.json"), params.fold, test_auc, test_accuracy, test_loss)
     print("done")

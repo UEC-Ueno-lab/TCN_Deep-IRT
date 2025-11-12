@@ -141,4 +141,4 @@ def test_model(model, data_loader):
     all_target = np.concatenate(all_targets, axis=0)
     auc = compute_auc(all_target, all_pred)
     accuracy = compute_accuracy(all_target, all_pred)
-    return {"acc":accuracy, "auc":auc, "loss":val_loss/batch_idx, "theta":all_theta}
+    return {"acc":accuracy, "auc":auc, "loss":val_loss/batch_idx, "theta":all_theta, "predictions":all_pred, "targets":all_target}
